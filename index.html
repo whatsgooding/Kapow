@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
 <title>Koa: Kapow Kookie Run</title>
-<meta name="claude:search" content="A side-scrolling platform game starring Koa, a tiki-masked gym fighter, who runs, jumps and punches through junk food enemies like donuts, fries and soda. Players grab protein kookies to grow and power up, collect a gym stack, and reach a flex flag to unlock a cookie discount by entering their email. Works with keyboard or on-screen touch buttons.">
+<meta name="claude:search" content="A side-scrolling platform game starring Koa, a tiki-masked gym fighter, who runs, jumps and punches through junk food enemies like donuts, fries and soda. Players grab protein kookies to grow and power up, collect a gym stack, and punch open a Kapow vending machine to unlock a cookie discount by entering their email. Works with keyboard or on-screen touch buttons.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#111;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
@@ -48,7 +48,7 @@ canvas{display:block;background:#7fd3f7;border-radius:6px;image-rendering:auto}
 <body>
 <header>
   <h1>🍪 KOA: <b>KAPOW KOOKIE RUN</b></h1>
-  <p>← → move &nbsp;•&nbsp; Shift run &nbsp;•&nbsp; Space / ↑ jump &nbsp;•&nbsp; ↓ duck &nbsp;•&nbsp; X punch<br>Grab the Protein Kookie to grow into Gym Koa. Collect the gym stack and reach the flex flag!</p>
+  <p>← → move &nbsp;•&nbsp; Shift run &nbsp;•&nbsp; Space / ↑ jump &nbsp;•&nbsp; ↓ duck &nbsp;•&nbsp; X punch<br>Grab the Protein Kookie to grow into Gym Koa. Collect the gym stack and punch open the Kapow vending machine!</p>
 </header>
 <div id="stage">
   <canvas id="c"></canvas>
@@ -172,7 +172,7 @@ function tone(f1, f2, dur, type = 'square', vol = .08, delay = 0) {
 }
 const SFX = {
   jump: () => tone(300, 620, .14), punch: () => tone(160, 60, .1, 'sawtooth', .1), hit: () => tone(500, 90, .16, 'square', .1),
-  chip: () => { tone(988, 988, .05); tone(1319, 1319, .12, 'square', .07, .05); },
+  chip: () => { tone(1047, 1047, .04, 'triangle', .1); tone(1568, 1568, .04, 'triangle', .09, .04); tone(1397, 1397, .09, 'triangle', .07, .08); },
   power: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .09, 'square', .07, i * .07)),
   grow: () => tone(440, 880, .08, 'triangle', .1), bump: () => tone(120, 80, .08, 'square', .1),
   hurt: () => tone(400, 120, .3, 'sawtooth', .08), fire: () => tone(900, 200, .12, 'sawtooth', .06),
@@ -182,8 +182,8 @@ const SFX = {
 };
 
 /* ---------- level ---------- */
-const COLS = 200, ROWS = 11, GROUND = 9;
-let map, ents, parts, fx;
+const COLS = 200, ROWS = 11, GROUND = 9, VM_X = 180, VM_HITS = 3;
+let map, ents, parts, fx, machine;
 function buildLevel() {
   map = Array.from({ length: ROWS }, () => Array(COLS).fill('.'));
   ents = []; parts = []; fx = [];
@@ -197,15 +197,17 @@ function buildLevel() {
 
   ground(0, 23); ground(27, 60); ground(65, 87); ground(92, 121); ground(126, 129); ground(134, 137); ground(141, 199);
   // section 1: learn the moves
-  put(8, 5, 'K'); row(10, 12, 5, 'B'); put(11, 5, 'C'); put(11, 1, 'C');
   chips(4, 6, 7);
+  row(9, 11, 6, 'B'); chips(9, 11, 5);
+  put(14, 5, 'K');
   foe('donut', 16);
   row(18, 21, 5, 'B'); stack('powder', 19.5, 3.3); chips(18, 18, 4); chips(21, 21, 4);
-  col(30, 2); col(38, 3);
+  col(31, 1); col(32, 2); col(33, 1); chips(32, 32, 5);
+  col(39, 2); col(40, 2); chips(39, 40, 5);
   foe('fries', 34); foe('donut', 43);
   put(45, 5, 'K'); row(46, 47, 5, 'B'); put(48, 5, 'C');
   foe('soda', 50); foe('soda', 54);
-  for (let i = 0; i < 4; i++) col(56 + i, i + 1);
+  row(55, 57, 6, 'B'); put(56, 6, 'C');
   row(61, 64, 5, 'B'); stack('preworkout', 62.5, 3.5); chips(66, 68, 7);
   // section 2
   foe('candy', 70, 4); foe('donut', 74);
@@ -221,14 +223,14 @@ function buildLevel() {
   foe('candy', 136, 4); chips(138, 140, 5);
   foe('burger', 146); foe('fries', 150); foe('donut', 153); foe('candy', 152, 3);
   row(147, 150, 5, 'B'); put(148, 5, 'C'); put(149, 5, 'Q');
-  // finale staircase
-  for (let i = 0; i < 6; i++) col(158 + i, i + 1);
-  col(164, 6); chips(166, 167, 2);
+  // finale: gym platforms, then punch open the Kapow vending machine
+  row(158, 160, 6, 'B'); row(162, 164, 4, 'B'); put(163, 4, 'C'); chips(166, 168, 6);
   foe('burger', 172);
-  put(180, GROUND - 1, 'F');
+  for (let x = VM_X; x < VM_X + 3; x++) for (let y = GROUND - 4; y < GROUND; y++) put(x, y, 'V');
+  machine = { hits: 0, shake: 0 };
   // checkpoints in tiles
 }
-const SOLID = new Set(['#', 'B', 'C', 'K', 'Q', 'G', 'W', 'U']);
+const SOLID = new Set(['#', 'B', 'C', 'K', 'Q', 'G', 'W', 'U', 'V']);
 const tileAt = (tx, ty) => (ty < 0 || tx < 0 || tx >= COLS) ? (tx < 0 ? '#' : '.') : ty >= ROWS ? '.' : map[ty][tx];
 const solidAt = (px, py) => SOLID.has(tileAt(Math.floor(px / T), Math.floor(py / T)));
 const bumps = {}; // tile bounce animation
@@ -390,6 +392,12 @@ function update() {
     if (P.punchT > 6) for (const e of ents) if (e.type === 'foe' && e.alive && !e.dead && !e.punched && overlap(box, bw, bh, e, e.w, e.h)) {
       e.punched = 10; kapow(e.x, e.y - e.h / 2); killFoe(e, false, false);
     }
+    // punch the vending machine open
+    if (P.punchT === 12 && state === 'play' && machine.hits < VM_HITS && overlap(box, bw, bh, { x: VM_X * T + 36, y: GROUND * T }, 72, 4 * T)) {
+      machine.hits++; machine.shake = 12; SFX.hit(); score += 500;
+      kapow(VM_X * T + 36, GROUND * T - 60, machine.hits < VM_HITS ? ['POW!', 'BAM!'][machine.hits - 1] : 'KAPOW!');
+      if (machine.hits >= VM_HITS) openMachine();
+    }
     // punch breaks blocks in front when big
     if (P.punchT === 12 && P.form !== 'small') {
       const tx = Math.floor((P.x + P.face * (pw() / 2 + 8)) / T), ty = Math.floor((P.y - ph() * .5) / T);
@@ -415,11 +423,14 @@ function update() {
 
   updateEnts(); updateParts();
 
-  // flag
-  if (P.x >= 180 * T - 4) {
-    state = 'win'; winT = 0; P.vx = 0; SFX.win(); score += 2000;
-    for (let i = 0; i < 80; i++) parts.push({ x: 180 * T + Math.random() * 200 - 100, y: -10 - Math.random() * 100, vx: Math.random() * 2 - 1, vy: Math.random() * 2, t: 220, confetti: ['#ff8a00', '#ffe24a', '#fff', '#3bd16f', '#ff5a8a'][i % 5] });
-  }
+  if (machine.shake > 0) machine.shake--;
+}
+
+function openMachine() {
+  state = 'win'; winT = 0; P.vx = 0; SFX.win(); score += 2000;
+  const mx = VM_X * T + 36, my = GROUND * T - 50;
+  for (let i = 0; i < 80; i++) parts.push({ x: VM_X * T + Math.random() * 200 - 100, y: -10 - Math.random() * 100, vx: Math.random() * 2 - 1, vy: Math.random() * 2, t: 220, confetti: ['#ff8a00', '#ffe24a', '#fff', '#3bd16f', '#ff5a8a'][i % 5] });
+  for (let i = 0; i < 12; i++) parts.push({ x: mx, y: my, vx: Math.random() * 5 - 2.5, vy: -4 - Math.random() * 4, t: 120 });
 }
 
 function updateEnts() {
@@ -552,7 +563,7 @@ function drawBg() {
 function drawTiles() {
   const x0 = Math.floor(cam / T), x1 = Math.min(COLS - 1, x0 + Math.ceil(W / T) + 1);
   for (let ty = 0; ty < ROWS; ty++) for (let tx = x0; tx <= x1; tx++) {
-    let c = map[ty][tx]; if (c === '.' || c === 'F') continue;
+    let c = map[ty][tx]; if (c === '.' || c === 'V') continue;
     if (c === '#' && tileAt(tx, ty - 1) !== '#') c = '#top';
     if ('CQG'.includes(c)) c = 'K';
     const b = bumps[tx + ',' + ty] || 0;
@@ -560,23 +571,28 @@ function drawTiles() {
     ctx.drawImage(tileImg(c), Math.round(tx * T - cam), ty * T + bob);
     if (c === 'K' && !b) { ctx.fillStyle = `rgba(255,200,90,${.15 + .15 * Math.sin(frame * .1)})`; ctx.fillRect(Math.round(tx * T - cam) + 3, ty * T + 3, T - 6, T - 6); }
   }
-  // flag + vending machine
-  const fxp = 180 * T - cam;
-  if (fxp > -150 && fxp < W + 50) {
-    const top = 2 * T, by = GROUND * T;
-    ctx.fillStyle = '#ddd'; ctx.fillRect(fxp + 10, top, 4, by - top);
-    ctx.fillStyle = '#ffcf3a'; ctx.beginPath(); ctx.arc(fxp + 12, top, 5, 0, 7); ctx.fill();
-    const wave = Math.sin(frame * .12) * 3;
-    ctx.fillStyle = '#ff8a00'; ctx.beginPath(); ctx.moveTo(fxp + 14, top + 4); ctx.lineTo(fxp + 54, top + 10 + wave); ctx.lineTo(fxp + 54, top + 36 + wave); ctx.lineTo(fxp + 14, top + 32); ctx.fill();
-    ctx.fillStyle = '#111'; ctx.font = '900 11px system-ui,sans-serif'; ctx.fillText('FLEX', fxp + 20, top + 23 + wave / 2);
-    ctx.fillStyle = '#ff8a00'; ctx.fillRect(fxp + 2, by - 10, 20, 10);
-    // vending machine
-    const vx = fxp + 80, vy = by - 96;
+  // Kapow vending machine: punch it open to win
+  const mxp = VM_X * T - cam;
+  if (mxp > -100 && mxp < W + 50) {
+    const by = GROUND * T, open = machine.hits >= VM_HITS;
+    const vx = Math.round(mxp + 4 + (machine.shake ? Math.sin(machine.shake * 2.2) * 3 : 0)), vy = by - 96;
     ctx.fillStyle = '#151515'; ctx.fillRect(vx, vy, 64, 96); ctx.fillStyle = '#ff8a00'; ctx.fillRect(vx, vy, 64, 14);
     ctx.fillStyle = '#111'; ctx.font = '900 9px system-ui,sans-serif'; ctx.fillText('KAPOW', vx + 16, vy + 10);
-    ctx.fillStyle = '#9fd9f0'; ctx.fillRect(vx + 6, vy + 20, 38, 56);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { ctx.fillStyle = '#d9954a'; ctx.beginPath(); ctx.arc(vx + 13 + c * 12, vy + 30 + r * 18, 5, 0, 7); ctx.fill(); ctx.fillStyle = '#3a1e0c'; ctx.fillRect(vx + 11 + c * 12, vy + 28 + r * 18, 2, 2); }
+    ctx.fillStyle = open ? '#2a2a2a' : '#9fd9f0'; ctx.fillRect(vx + 6, vy + 20, 38, 56);
+    if (!open) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { ctx.fillStyle = '#d9954a'; ctx.beginPath(); ctx.arc(vx + 13 + c * 12, vy + 30 + r * 18, 5, 0, 7); ctx.fill(); ctx.fillStyle = '#3a1e0c'; ctx.fillRect(vx + 11 + c * 12, vy + 28 + r * 18, 2, 2); }
+    if (machine.hits > 0) { // cracks in the glass
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath();
+      const cx = vx + 25, cy = vy + 46, n = open ? 8 : machine.hits * 3;
+      for (let i = 0; i < n; i++) { const a = i * 2.4; ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 26); }
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ff8a00'; ctx.fillRect(vx + 48, vy + 24, 10, 22); ctx.fillStyle = '#333'; ctx.fillRect(vx + 6, vy + 82, 52, 8);
+    if (!open && P.x > (VM_X - 10) * T && state === 'play') { // hint
+      const hy = vy - 22 + Math.sin(frame * .15) * 3;
+      ctx.save(); ctx.font = '900 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#111';
+      const label = machine.hits ? `PUNCH! ${machine.hits}/${VM_HITS}` : 'PUNCH IT!';
+      ctx.strokeText(label, vx + 32, hy); ctx.fillStyle = '#ffe24a'; ctx.fillText(label, vx + 32, hy); ctx.restore();
+    }
   }
 }
 
