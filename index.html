@@ -101,7 +101,9 @@ canvas{display:block;background:#7fd3f7;border-radius:6px;image-rendering:auto}
      endpoint, Google Apps Script, Zapier/Make webhook, Shopify app proxy...).
    rewards: the discount handed out. Collect all 4 gym-stack items for the bonus tier.          */
 const CONFIG = {
-  formEndpoint: "",
+  // FormSubmit (https://formsubmit.co): each submission is emailed to this inbox.
+  // After activating, you can swap the email for the random alias FormSubmit sends you.
+  formEndpoint: "https://formsubmit.co/ajax/kapowfuel@gmail.com",
   shopUrl: "https://kapowfuelco.com/collections/prokookiesprotein-kookies",
   rewards: [
     { minStack: 0, code: "KAPOW10", label: "10% off" },
@@ -731,7 +733,8 @@ document.getElementById('emailForm').addEventListener('submit', async e => {
   msg.classList.add('hidden'); btn.disabled = true; btn.textContent = 'SENDING...';
   const r = reward();
   const payload = { email, consent: document.getElementById('consent').checked, discount_code: r.code, discount: r.label, score, gym_stack: Object.keys(stackGot).length,
-    source: new URLSearchParams(location.search).get('src') || 'web', played_at: new Date().toISOString() };
+    source: new URLSearchParams(location.search).get('src') || 'web', played_at: new Date().toISOString(),
+    _subject: 'New Kapow Kookie Run signup', _template: 'table', _captcha: 'false' };
   try {
     if (CONFIG.formEndpoint) {
       const res = await fetch(CONFIG.formEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) });
